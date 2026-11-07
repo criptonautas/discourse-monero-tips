@@ -1,6 +1,6 @@
 # discourse-monero-tips
 
-[![Linting and Tests](https://github.com/somos-criptonautas/discourse-monero-tips/actions/workflows/plugin-linting-and-tests.yml/badge.svg)](https://github.com/somos-criptonautas/discourse-monero-tips/actions/workflows/plugin-linting-and-tests.yml)
+[![Linting and Tests](https://github.com/criptonautas/discourse-monero-tips/actions/workflows/plugin-linting-and-tests.yml/badge.svg)](https://github.com/criptonautas/discourse-monero-tips/actions/workflows/plugin-linting-and-tests.yml)
 
 **ENGLISH** | [ESPAÑOL](README.es.md)
 
@@ -29,7 +29,7 @@ hooks:
     - exec:
         cd: $home/plugins
         cmd:
-          - git clone https://github.com/somos-criptonautas/discourse-monero-tips.git
+          - git clone https://github.com/criptonautas/discourse-monero-tips.git
 ```
 
 Then enable `monero_tips_enabled`.

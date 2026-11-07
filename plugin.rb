@@ -4,7 +4,7 @@
 # about: Member-to-member Monero tips that go straight to each member's own wallet
 # version: 0.4.0
 # authors: Criptonautas
-# url: https://github.com/somos-criptonautas/discourse-monero-tips
+# url: https://github.com/criptonautas/discourse-monero-tips
 # required_version: 3.4.0
 
 enabled_site_setting :monero_tips_enabled
