@@ -11,6 +11,8 @@ enabled_site_setting :monero_tips_enabled
 
 register_asset "stylesheets/monero-tips.scss"
 register_svg_icon "ph-dt-xmr"
+register_svg_icon "copy"
+register_svg_icon "check"
 
 add_admin_route "monero_tips.title", "discourse-monero-tips", use_new_show_route: true
 

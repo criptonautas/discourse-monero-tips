@@ -35,7 +35,7 @@ acceptance("Monero tips | a member with an address", function (needs) {
 
     await click(".monero-tip-profile .monero-tip-trigger");
 
-    assert.dom(".monero-tip-modal__address").hasValue(ADDRESS);
+    assert.dom(".monero-tip-modal__address code").hasText(ADDRESS);
     assert.dom(".monero-tip-modal__qr").exists("the QR comes from the server");
   });
 });
@@ -78,7 +78,7 @@ acceptance("Monero tips | on a post", function (needs) {
 
     await click("#post_1 .post-action-menu__monero-tip");
 
-    assert.dom(".monero-tip-modal__address").hasValue(ADDRESS);
+    assert.dom(".monero-tip-modal__address code").hasText(ADDRESS);
   });
 });
 

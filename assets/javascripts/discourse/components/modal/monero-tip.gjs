@@ -3,6 +3,7 @@ import { tracked } from "@glimmer/tracking";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
 import DModal from "discourse/components/d-modal";
+import icon from "discourse/helpers/d-icon";
 import { ajax } from "discourse/lib/ajax";
 import { extractError } from "discourse/lib/ajax-error";
 import { clipboardCopy } from "discourse/lib/utilities";
@@ -77,34 +78,33 @@ export default class MoneroTipModal extends Component {
             />
           {{/if}}
 
-          <label class="monero-tip-modal__label" for="monero-tip-address">
+          <span class="monero-tip-modal__label" id="monero-tip-address-label">
             {{i18n "monero_tips.address"}}
-          </label>
-          <input
-            id="monero-tip-address"
+          </span>
+          {{! A button, not a readonly input: core greys those out as disabled. }}
+          <button
+            type="button"
             class="monero-tip-modal__address"
-            type="text"
-            value={{this.address}}
-            readonly
-          />
+            aria-describedby="monero-tip-address-label"
+            title={{i18n "monero_tips.copy"}}
+            {{on "click" this.copy}}
+          >
+            <code>{{this.address}}</code>
+            <span class="monero-tip-modal__copy">
+              {{icon (if this.copied "check" "copy")}}
+              {{if
+                this.copied
+                (i18n "monero_tips.copied")
+                (i18n "monero_tips.copy")
+              }}
+            </span>
+          </button>
         {{/if}}
       </:body>
 
       <:footer>
         {{#if this.address}}
-          <button
-            type="button"
-            class="btn btn-primary"
-            {{on "click" this.copy}}
-          >
-            {{if
-              this.copied
-              (i18n "monero_tips.copied")
-              (i18n "monero_tips.copy")
-            }}
-          </button>
-
-          <a href={{this.uri}} class="btn btn-default">
+          <a href={{this.uri}} class="btn btn-primary">
             {{i18n "monero_tips.open_wallet"}}
           </a>
         {{/if}}
