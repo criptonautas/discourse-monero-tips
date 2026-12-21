@@ -9,8 +9,6 @@ module DiscourseMoneroTips
     class Error < StandardError
     end
 
-    TIMEOUT = 20
-
     def self.configured?
       SiteSetting.monero_tips_verified_enabled && SiteSetting.monero_wallet_rpc_url.present?
     end
@@ -68,14 +66,13 @@ module DiscourseMoneroTips
       uri = URI.parse(SiteSetting.monero_wallet_rpc_url)
       body = { jsonrpc: "2.0", id: "0", method: method, params: params }.to_json
 
+      http = FinalDestination::HTTP.new(uri.hostname, uri.port)
+      http.use_ssl = uri.scheme == "https"
+      # The wallet RPC lives on localhost or a private network by design.
+      http.allow_private_addresses = true if http.respond_to?(:allow_private_addresses=)
+
       response =
-        Net::HTTP.start(
-          uri.hostname,
-          uri.port,
-          use_ssl: uri.scheme == "https",
-          open_timeout: TIMEOUT,
-          read_timeout: TIMEOUT,
-        ) do |http|
+        http.start do
           sent = http.request(post(uri, body))
           if sent.code == "401" && SiteSetting.monero_wallet_rpc_username.present?
             sent = http.request(post(uri, body, digest_authorization(uri, sent)))
@@ -89,12 +86,17 @@ module DiscourseMoneroTips
       raise Error, parsed["error"]["message"] if parsed["error"]
 
       parsed["result"] || {}
-    rescue JSON::ParserError, Timeout::Error, SystemCallError, SocketError, URI::Error => e
+    rescue JSON::ParserError,
+           Timeout::Error,
+           SystemCallError,
+           SocketError,
+           Net::ProtocolError,
+           URI::Error => e
       raise Error, e.message
     end
 
     def post(uri, body, authorization = nil)
-      request = Net::HTTP::Post.new(uri)
+      request = FinalDestination::HTTP::Post.new(uri)
       request["Content-Type"] = "application/json"
       request["Authorization"] = authorization if authorization
       request.body = body
