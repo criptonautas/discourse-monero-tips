@@ -105,6 +105,23 @@ RSpec.describe Jobs::MoneroTipsSync do
     expect(repeat_events).to be_empty
   end
 
+  it "ignores a payment older than the subaddress it reached" do
+    transfers_return([transfer("timestamp" => 1.day.ago.to_i)])
+
+    described_class.new.execute({})
+
+    expect(MoneroTip.count).to eq(0)
+  end
+
+  it "does nothing while the plugin is off" do
+    SiteSetting.monero_tips_enabled = false
+    transfers_return([transfer])
+
+    described_class.new.execute({})
+
+    expect(MoneroTip.count).to eq(0)
+  end
+
   it "ignores payments that did not reach a minted subaddress" do
     transfers_return(
       [

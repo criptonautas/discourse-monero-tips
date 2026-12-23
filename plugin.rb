@@ -68,6 +68,8 @@ after_initialize do
       wallet = get_wallet(user_id)
       return if wallet.blank?
 
+      # Members only see that it failed; the detail is here for admins.
+      Rails.logger.warn("[monero-tips] wallet of user #{user_id}: #{message}")
       store_wallet(user_id, wallet.merge("status" => "error", "error" => message))
     end
 
@@ -86,14 +88,18 @@ after_initialize do
     # wallet when the payee enrolled, so the tip can be attributed to them, and
     # the plain published address otherwise. Tipping yourself is not a tip, so
     # nobody gets a subaddress in their own wallet.
-    def self.tip_address_for(payee, tipper)
+    # `mint` is false for anything but the modal's own request, so loading the
+    # URL some other way never writes.
+    def self.tip_address_for(payee, tipper, mint: true)
       published = payee.custom_fields[ADDRESS_FIELD]
       return published if tipper.blank? || tipper.id == payee.id || !enrolled?(payee.id)
+      # The admin's off switch stops this path too, stored subaddresses included.
+      return published unless MoneroWalletRpc.configured?
 
       existing = ::MoneroTipAddress.find_by(payee_id: payee.id, tipper_id: tipper.id)
       return existing.address if existing
 
-      mint_tip_address(payee, tipper) || published
+      (mint && mint_tip_address(payee, tipper)) || published
     end
 
     def self.mint_tip_address(payee, tipper)
@@ -102,27 +108,33 @@ after_initialize do
 
       rpc = MoneroWalletRpc.new
 
-      result, primary =
-        MoneroWalletRpc.with_lock do
-          rpc.close_wallet
-          rpc.open_wallet(wallet["wallet"])
-          [rpc.create_address("tip from #{tipper.username}"), rpc.primary_address]
+      MoneroWalletRpc.with_lock do
+        # Parallel requests all passed the caller's lookup before the lock, so
+        # look again and store the row before letting the next one in.
+        existing = ::MoneroTipAddress.find_by(payee_id: payee.id, tipper_id: tipper.id)
+        next existing.address if existing
+
+        rpc.close_wallet
+        rpc.open_wallet(wallet["wallet"])
+        result = rpc.create_address("tip from #{tipper.username}")
+
+        # The RPC holds one open wallet for every client it has, so make sure the
+        # subaddress came from this payee's wallet before tips are sent to it.
+        address = result["address"].to_s
+        if rpc.primary_address != wallet["address"] || !address.start_with?("8") ||
+             !address.match?(ADDRESS_FORMAT)
+          raise MoneroWalletRpc::Error, "the wallet RPC answered for a different wallet"
         end
 
-      # The RPC holds one open wallet for every client it has, so make sure the
-      # subaddress came from this payee's wallet before tips are sent to it.
-      address = result["address"].to_s
-      if primary != wallet["address"] || !address.start_with?("8") ||
-           !address.match?(ADDRESS_FORMAT)
-        raise MoneroWalletRpc::Error, "the wallet RPC answered for a different wallet"
+        ::MoneroTipAddress.create!(
+          payee_id: payee.id,
+          tipper_id: tipper.id,
+          address: address,
+          address_index: result["address_index"],
+        ).address
       end
-
-      ::MoneroTipAddress.create!(
-        payee_id: payee.id,
-        tipper_id: tipper.id,
-        address: address,
-        address_index: result["address_index"],
-      ).address
+    rescue ActiveRecord::RecordNotUnique
+      ::MoneroTipAddress.find_by(payee_id: payee.id, tipper_id: tipper.id)&.address
     rescue MoneroWalletRpc::Error => e
       set_wallet_error(payee.id, e.message)
       nil
@@ -149,8 +161,12 @@ after_initialize do
     },
   ) do
     tips = MoneroTip.counted.where(payee_id: object.id)
-
-    { count: tips.count, total: tips.sum(:amount).to_d / MoneroTip::ATOMIC_UNITS }
+    data = { count: tips.count }
+    # The count is public; how much someone received is theirs and staff's to see.
+    if scope.user&.id == object.id || scope.is_staff?
+      data[:total] = tips.sum(:amount).to_d / MoneroTip::ATOMIC_UNITS
+    end
+    data
   end
 
   # Only the owner is told about their own wallet, and never the key itself.
@@ -158,7 +174,15 @@ after_initialize do
     :current_user,
     :monero_wallet_status,
     include_condition: -> { DiscourseMoneroTips.enrolled?(object.id) },
-  ) { DiscourseMoneroTips.get_wallet(object.id)&.slice("status", "error") }
+  ) do
+    wallet = DiscourseMoneroTips.get_wallet(object.id)&.slice("status", "error")
+    # RPC errors can name hosts and files, so only admins read them verbatim.
+    wallet["error"] = I18n.t("monero_tips.wallet_error") if wallet&.dig("error") && !object.admin?
+    wallet
+  end
+
+  # The view key is a secret; keep it out of the request log.
+  Rails.application.config.filter_parameters << :view_key
 
   if respond_to?(:register_discourse_workflows_node)
     register_discourse_workflows_node do
@@ -170,6 +194,15 @@ after_initialize do
   on(:user_destroyed) do |user|
     DiscourseMoneroTips.remove_wallet(user.id)
     ::MoneroTipAddress.where(payee_id: user.id).or(::MoneroTipAddress.where(tipper_id: user.id)).delete_all
+  end
+
+  # Anonymizing must cut the account from its wallet as deleting does, and the
+  # published address would otherwise keep identifying it.
+  on(:user_anonymized) do |args|
+    user = args[:user]
+    DiscourseMoneroTips.remove_wallet(user.id)
+    ::MoneroTipAddress.where(payee_id: user.id).or(::MoneroTipAddress.where(tipper_id: user.id)).delete_all
+    ::UserCustomField.where(user_id: user.id, name: DiscourseMoneroTips::ADDRESS_FIELD).delete_all
   end
 
   Discourse::Application.routes.append do

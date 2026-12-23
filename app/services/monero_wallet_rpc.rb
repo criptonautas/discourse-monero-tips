@@ -68,6 +68,8 @@ module DiscourseMoneroTips
 
       http = FinalDestination::HTTP.new(uri.hostname, uri.port)
       http.use_ssl = uri.scheme == "https"
+      # Callers hold the lock while this waits, so an unreachable RPC fails fast.
+      http.open_timeout = 5
       # The wallet RPC lives on localhost or a private network by design.
       http.allow_private_addresses = true if http.respond_to?(:allow_private_addresses=)
 

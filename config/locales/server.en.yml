@@ -16,6 +16,7 @@ en:
     address_first: "Add your Monero address before turning on verified tips."
     verification_unavailable: "Verified tips are not available on this forum."
     no_address: "none"
+    wallet_error: "the wallet could not be read. Ask an admin."
   system_messages:
     monero_address_changed:
       subject_template: "Your Monero address was changed"
