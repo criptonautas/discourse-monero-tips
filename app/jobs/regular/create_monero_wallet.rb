@@ -9,6 +9,7 @@ module Jobs
       user_id = args[:user_id]
       wallet = DiscourseMoneroTips.get_wallet(user_id)
       return if wallet.blank? || wallet["status"] == "ready"
+      return unless SiteSetting.monero_tips_enabled
       return unless DiscourseMoneroTips::MoneroWalletRpc.configured?
 
       rpc = DiscourseMoneroTips::MoneroWalletRpc.new

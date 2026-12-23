@@ -16,6 +16,7 @@ es:
     address_first: "Agregá tu dirección de Monero antes de activar las propinas verificadas."
     verification_unavailable: "Las propinas verificadas no están disponibles en este foro."
     no_address: "ninguna"
+    wallet_error: "no se pudo leer el monedero. Avisale a un admin."
   system_messages:
     monero_address_changed:
       subject_template: "Cambiaron tu dirección de Monero"

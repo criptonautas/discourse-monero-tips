@@ -21,8 +21,10 @@ RSpec.describe UserSerializer do
     )
   end
 
-  def monero_tips
-    JSON.parse(described_class.new(payee, scope: Guardian.new, root: false).to_json)["monero_tips"]
+  def monero_tips(viewer = payee)
+    JSON.parse(described_class.new(payee, scope: Guardian.new(viewer), root: false).to_json)[
+      "monero_tips"
+    ]
   end
 
   it "totals only tips from other members" do
@@ -32,6 +34,13 @@ RSpec.describe UserSerializer do
 
     expect(monero_tips["count"]).to eq(1)
     expect(monero_tips["total"].to_d).to eq(1)
+  end
+
+  it "keeps the total from everyone but the member and staff" do
+    tip(tipper_id: tipper.id, txid: "a")
+
+    expect(monero_tips(tipper)).to eq("count" => 1)
+    expect(monero_tips(nil)).to eq("count" => 1)
   end
 
   it "shows nothing when the only payments were not tips" do

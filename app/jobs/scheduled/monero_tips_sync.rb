@@ -7,6 +7,7 @@ module Jobs
     every 10.minutes
 
     def execute(_args)
+      return unless SiteSetting.monero_tips_enabled
       return unless DiscourseMoneroTips::MoneroWalletRpc.configured?
 
       rpc = DiscourseMoneroTips::MoneroWalletRpc.new
@@ -40,6 +41,9 @@ module Jobs
         # else reaching this wallet is the member's own business, not the forum's.
         mapping = MoneroTipAddress.find_by(payee_id: payee_id, address: transfer["address"])
         next if mapping.nil? || mapping.tipper_id == payee_id
+        # A payment older than the subaddress handed to this tipper cannot be
+        # theirs. Two hours of slack because miners set block times.
+        next if Time.at(transfer["timestamp"].to_i) < mapping.created_at - 2.hours
 
         confirmations = transfer["confirmations"].to_i
 

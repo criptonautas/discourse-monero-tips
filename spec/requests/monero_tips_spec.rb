@@ -273,7 +273,7 @@ RSpec.describe "verified Monero tips" do
       )
       sign_in(user)
 
-      get "/monero-tips/#{payee.username}.json"
+      get "/monero-tips/#{payee.username}.json", xhr: true
 
       expect(response.status).to eq(200)
       expect(response.parsed_body["address"]).to eq(subaddress)
@@ -281,6 +281,19 @@ RSpec.describe "verified Monero tips" do
       expect(
         MoneroTipAddress.find_by(payee_id: payee.id, tipper_id: user.id).address,
       ).to eq(subaddress)
+    end
+
+    it "is not minted for a plain link another member was made to follow" do
+      DiscourseMoneroTips.store_wallet(
+        payee.id,
+        { "address" => address, "view_key" => view_key, "wallet" => "w", "status" => "ready" },
+      )
+      sign_in(user)
+
+      get "/monero-tips/#{payee.username}.json"
+
+      expect(response.parsed_body["address"]).to eq(address)
+      expect(MoneroTipAddress.count).to eq(0)
     end
 
     it "is not minted when the RPC has another wallet open" do
@@ -299,7 +312,7 @@ RSpec.describe "verified Monero tips" do
       )
       sign_in(user)
 
-      get "/monero-tips/#{payee.username}.json"
+      get "/monero-tips/#{payee.username}.json", xhr: true
 
       expect(response.parsed_body["address"]).to eq(address)
       expect(response.parsed_body["attributed"]).to eq(false)

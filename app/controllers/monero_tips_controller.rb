@@ -16,7 +16,12 @@ module DiscourseMoneroTips
       published = user.custom_fields[DiscourseMoneroTips::ADDRESS_FIELD]
       raise Discourse::NotFound if published.blank?
 
-      address = DiscourseMoneroTips.tip_address_for(user, current_user)
+      # Minting writes and holds the wallet RPC, so only the modal's own request
+      # does it, and only so often.
+      mint = request.xhr? && current_user.present?
+      RateLimiter.new(current_user, "monero-tip-address", 10, 1.minute).performed! if mint
+
+      address = DiscourseMoneroTips.tip_address_for(user, current_user, mint: mint)
 
       render json: {
                address: address,
